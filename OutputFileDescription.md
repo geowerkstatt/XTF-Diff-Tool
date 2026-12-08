@@ -113,7 +113,7 @@ Mit der Option `--exact-locations` bekommt jedes Element zwei weitere Eigenschaf
 | oldExactLocation | Hex-String  | Exakte Lage der Änderung im alten Stand als WKB; fehlt bei "added" und ohne Lage |
 | newExactLocation | Hex-String  | Exakte Lage der Änderung im neuen Stand als WKB; fehlt bei "deleted" und ohne Lage |
 
-- Die exakte Lage ist ISO WKB als Hex-String, immer 2D und Little Endian. Bögen bleiben Bögen, als `CIRCULARSTRING` durch die drei Punkte aus dem Transfer. Die Koordinaten sind nicht gerundet.
+- Die exakte Lage ist ISO WKB als Hex-String, immer 2D und Little Endian. Bögen bleiben Bögen, als `CIRCULARSTRING` durch die Punkte aus dem Transfer. Die Koordinaten sind nicht gerundet.
 - Die Lage wird nach derselben Regel gewählt wie bei `--locations`, mehrere Geometrien ergeben eine `GEOMETRYCOLLECTION`. Mit beiden Optionen hat ein Element die exakte Lage genau dann, wenn es die angenäherte hat.
 - Ein Rand, der sich selbst berührt, wird in gültige Ringe aufgeteilt, wie es ili2gpkg standardmässig tut.
 
