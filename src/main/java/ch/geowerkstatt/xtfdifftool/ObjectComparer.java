@@ -2,6 +2,7 @@ package ch.geowerkstatt.xtfdifftool;
 
 import ch.ehi.basics.settings.Settings;
 import ch.geowerkstatt.xtfdifftool.diff.Change;
+import ch.geowerkstatt.xtfdifftool.value.LocationKind;
 import ch.geowerkstatt.xtfdifftool.value.Locations;
 import ch.geowerkstatt.xtfdifftool.value.ObjectValue;
 import ch.geowerkstatt.xtfdifftool.value.Value;
@@ -14,6 +15,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -30,12 +32,12 @@ public final class ObjectComparer {
      * @param transferDescription The INTERLIS transfer description.
      * @param firstObjects        The objects of the first transfer.
      * @param secondObjects       The objects of the second transfer.
-     * @param includeLocations    Whether each change gets its location in the old and the new state.
+     * @param locationKinds       The kinds of location each change gets in the old and the new state, none without locations.
      */
-    public ObjectComparer(TransferDescription transferDescription, Stream<IomObject> firstObjects, Stream<IomObject> secondObjects, boolean includeLocations) {
+    public ObjectComparer(TransferDescription transferDescription, Stream<IomObject> firstObjects, Stream<IomObject> secondObjects, Set<LocationKind> locationKinds) {
         var rounder = new RounderFacade(transferDescription);
-        this.firstObjects = new ObjectPool(firstObjects.map(rounder::roundIomObj), transferDescription, includeLocations);
-        this.secondObjects = new ObjectPool(secondObjects.map(rounder::roundIomObj), transferDescription, includeLocations);
+        this.firstObjects = new ObjectPool(firstObjects.map(rounder::roundIomObj), transferDescription, locationKinds);
+        this.secondObjects = new ObjectPool(secondObjects.map(rounder::roundIomObj), transferDescription, locationKinds);
     }
 
     /**

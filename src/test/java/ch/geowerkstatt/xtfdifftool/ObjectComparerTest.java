@@ -3,6 +3,7 @@ package ch.geowerkstatt.xtfdifftool;
 import ch.geowerkstatt.xtfdifftool.diff.Change;
 import ch.geowerkstatt.xtfdifftool.diff.ChangeType;
 import ch.geowerkstatt.xtfdifftool.diff.ValueType;
+import ch.geowerkstatt.xtfdifftool.value.LocationKind;
 import ch.interlis.ili2c.config.Configuration;
 import ch.interlis.ili2c.config.FileEntry;
 import ch.interlis.ili2c.config.FileEntryKind;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createArc;
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createBoundary;
@@ -768,7 +770,7 @@ public final class ObjectComparerTest {
             obj.addattrobj("Surface", createRectangleGeometry("10", "10", "20", "20"));
         }));
 
-        var withoutLocations = new ObjectComparer(transferDescription, first.stream(), second.stream(), false).analyzeDifferences().toList();
+        var withoutLocations = new ObjectComparer(transferDescription, first.stream(), second.stream(), Set.of()).analyzeDifferences().toList();
         var withLocations = analyzeWithLocations(first, second);
 
         assertThat(withoutLocations).allMatch(change -> change.oldLocation() == null && change.newLocation() == null);
@@ -781,13 +783,13 @@ public final class ObjectComparerTest {
     }
 
     private void assertComparison(List<IomObject> first, List<IomObject> second, List<TestChange> expectedChanges) {
-        ObjectComparer objectComparer = new ObjectComparer(transferDescription, first.stream(), second.stream(), false);
+        ObjectComparer objectComparer = new ObjectComparer(transferDescription, first.stream(), second.stream(), Set.of());
         var changes = objectComparer.analyzeDifferences().map(TestChange::new).toList();
         assertThat(changes).containsExactlyInAnyOrderElementsOf(expectedChanges);
     }
 
     private List<Change> analyzeWithLocations(List<IomObject> first, List<IomObject> second) {
-        return new ObjectComparer(transferDescription, first.stream(), second.stream(), true).analyzeDifferences().toList();
+        return new ObjectComparer(transferDescription, first.stream(), second.stream(), Set.of(LocationKind.APPROXIMATED)).analyzeDifferences().toList();
     }
 
     private void assertLocations(List<IomObject> first, List<IomObject> second, List<TestLocation> expectedLocations) {

@@ -57,7 +57,7 @@ public final class GeometryValue implements Value {
             }
 
             var wktValue = new WKTWriterJtsext(3).write(conversion.value());
-            var location = factory.includesLocations() ? writeLocation(conversion.location().convert()) : null;
+            var location = factory.locationKinds().contains(LocationKind.APPROXIMATED) ? writeLocation(conversion.location().convert()) : null;
             return Optional.of(new GeometryValue(wktValue, location));
         } catch (IoxException | Iox2jtsException e) {
             throw new RuntimeException(e);
