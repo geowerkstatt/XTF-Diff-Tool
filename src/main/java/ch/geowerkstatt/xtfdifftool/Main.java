@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.Set;
 
 public final class Main {
+    private static final String OPTION_EXACT_LOCATIONS = "exact-locations";
     private static final String OPTION_HELP = "help";
     private static final String OPTION_LOCATIONS = "locations";
     private static final String OPTION_LOGFILE = "logfile";
@@ -157,6 +158,9 @@ public final class Main {
         if (commandLine.hasOption(OPTION_LOCATIONS)) {
             locationKinds.add(LocationKind.APPROXIMATED);
         }
+        if (commandLine.hasOption(OPTION_EXACT_LOCATIONS)) {
+            locationKinds.add(LocationKind.EXACT);
+        }
 
         return locationKinds;
     }
@@ -206,6 +210,10 @@ public final class Main {
     private static Options createCliOptions() {
         Options options = new Options();
 
+        options.addOption(Option.builder()
+                .longOpt(OPTION_EXACT_LOCATIONS)
+                .desc("add the exact location of each change in the old and the new state as hex WKB with arcs (oldExactLocation, newExactLocation)")
+                .get());
         options.addOption(Option.builder("h")
                 .longOpt(OPTION_HELP)
                 .desc("print this help message")

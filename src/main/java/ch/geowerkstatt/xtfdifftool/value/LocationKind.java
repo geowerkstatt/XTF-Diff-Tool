@@ -5,5 +5,8 @@ package ch.geowerkstatt.xtfdifftool.value;
  */
 public enum LocationKind {
     /** For a map: WKT in 2D, arcs approximated, rounded to mm. */
-    APPROXIMATED
+    APPROXIMATED,
+
+    /** Exact: ISO WKB in 2D as hex, arcs kept as arcs, not rounded. */
+    EXACT
 }

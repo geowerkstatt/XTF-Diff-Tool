@@ -2,8 +2,8 @@ package ch.geowerkstatt.xtfdifftool;
 
 import ch.ehi.basics.settings.Settings;
 import ch.geowerkstatt.xtfdifftool.diff.Change;
+import ch.geowerkstatt.xtfdifftool.value.Location;
 import ch.geowerkstatt.xtfdifftool.value.LocationKind;
-import ch.geowerkstatt.xtfdifftool.value.Locations;
 import ch.geowerkstatt.xtfdifftool.value.ObjectValue;
 import ch.geowerkstatt.xtfdifftool.value.Value;
 import ch.interlis.ili2c.metamodel.TransferDescription;
@@ -82,9 +82,9 @@ public final class ObjectComparer {
 
     // A changed geometry locates itself. Any other change, and a geometry missing on one side, is located by the
     // geometry of its object.
-    private static String locationOf(Value value, String objectLocation) {
+    private static Location locationOf(Value value, Location objectLocation) {
         return Optional.ofNullable(value)
-                .map(v -> Locations.combine(v.getLocations()))
+                .map(v -> Location.combine(v.getLocations()))
                 .orElse(objectLocation);
     }
 
