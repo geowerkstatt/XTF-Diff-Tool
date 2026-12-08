@@ -1,6 +1,9 @@
 package ch.geowerkstatt.xtfdifftool;
 
+import ch.geowerkstatt.xtfdifftool.value.LocationKind;
+
 import java.util.Optional;
+import java.util.Set;
 
 public record XtfDiffToolOptions(
         String firstXtfFile,
@@ -11,6 +14,6 @@ public record XtfDiffToolOptions(
         Optional<String> proxyHost,
         Optional<String> proxyPort,
         boolean verbose,
-        boolean locations
+        Set<LocationKind> locationKinds
 ) {
 }

@@ -8,6 +8,7 @@ import ch.interlis.iom.IomObject;
 
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Set;
 
 public final class ValueFactory {
     private final CreateValue[] factories = {
@@ -19,20 +20,20 @@ public final class ValueFactory {
     };
 
     private final TransferDescription transferDescription;
-    private final boolean includeLocations;
+    private final Set<LocationKind> locationKinds;
 
     /**
      * Constructs a factory using the provided transfer description to resolve elements.
      *
-     * @param includeLocations whether a geometry also gets its location for a map, see {@link Value#getLocations()}
+     * @param locationKinds the locations a geometry also gets, none without locations, see {@link Value#getLocations()}
      */
-    public ValueFactory(TransferDescription transferDescription, boolean includeLocations) {
+    public ValueFactory(TransferDescription transferDescription, Set<LocationKind> locationKinds) {
         this.transferDescription = transferDescription;
-        this.includeLocations = includeLocations;
+        this.locationKinds = locationKinds;
     }
 
-    boolean includesLocations() {
-        return includeLocations;
+    Set<LocationKind> locationKinds() {
+        return locationKinds;
     }
 
     /**

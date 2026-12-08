@@ -84,7 +84,7 @@ public final class CollectionValue implements Value {
     }
 
     @Override
-    public Stream<String> getLocations() {
+    public Stream<Location> getLocations() {
         return values.stream().flatMap(Value::getLocations);
     }
 

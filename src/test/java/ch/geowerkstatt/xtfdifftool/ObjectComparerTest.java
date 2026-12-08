@@ -3,6 +3,7 @@ package ch.geowerkstatt.xtfdifftool;
 import ch.geowerkstatt.xtfdifftool.diff.Change;
 import ch.geowerkstatt.xtfdifftool.diff.ChangeType;
 import ch.geowerkstatt.xtfdifftool.diff.ValueType;
+import ch.geowerkstatt.xtfdifftool.value.LocationKind;
 import ch.interlis.ili2c.config.Configuration;
 import ch.interlis.ili2c.config.FileEntry;
 import ch.interlis.ili2c.config.FileEntryKind;
@@ -16,12 +17,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createArc;
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createBoundary;
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createCoord;
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createMultiCoord;
+import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createMultiPolygon;
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createMultiPolyline;
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createObject;
 import static ch.geowerkstatt.xtfdifftool.IomObjectHelper.createPolygonFromBoundaries;
@@ -44,6 +48,9 @@ public final class ObjectComparerTest {
     private static final String LOCATED_CLASS = "ObjectComparerTest.Geometry.Located";
     private static final String GEOMETRY_STRUCT = "ObjectComparerTest.Geometry.GeometryStruct";
     private static final String RECTANGLE = "POLYGON ((10 10, 10 20, 20 20, 20 10, 10 10))";
+    private static final String EXACT_RECTANGLE = "CURVEPOLYGON (COMPOUNDCURVE (LINESTRING (10 10, 10 20, 20 20, 20 10, 10 10)))";
+    private static final String EXACT_ARC_SURFACE = "CURVEPOLYGON (COMPOUNDCURVE (CIRCULARSTRING (10 20, 15 28.66, 30 20), LINESTRING (30 20, 10 20)))";
+    private static final String EXACT_ARC_LINE = "COMPOUNDCURVE (CIRCULARSTRING (10 20, 15 28.66, 30 20))";
     private static final Coordinate SEMICIRCLE_CENTER = new Coordinate(20, 20);
     private static final double SEMICIRCLE_RADIUS = 10;
     private TransferDescription transferDescription;
@@ -768,12 +775,124 @@ public final class ObjectComparerTest {
             obj.addattrobj("Surface", createRectangleGeometry("10", "10", "20", "20"));
         }));
 
-        var withoutLocations = new ObjectComparer(transferDescription, first.stream(), second.stream(), false).analyzeDifferences().toList();
+        var withoutLocations = new ObjectComparer(transferDescription, first.stream(), second.stream(), Set.of()).analyzeDifferences().toList();
         var withLocations = analyzeWithLocations(first, second);
 
-        assertThat(withoutLocations).allMatch(change -> change.oldLocation() == null && change.newLocation() == null);
+        assertThat(withoutLocations).allMatch(change -> change.oldLocation() == null && change.newLocation() == null
+                && change.oldExactLocation() == null && change.newExactLocation() == null);
         assertThat(withoutLocations.stream().map(TestChange::new).toList())
                 .containsExactlyInAnyOrderElementsOf(withLocations.stream().map(TestChange::new).toList());
+    }
+
+    @Test
+    public void exactLocationOfGeometryChangeKeepsArcFromTransfer() {
+        var first = List.of(createObject(LOCATED_CLASS, "o1", obj -> obj.addattrobj("Surface", createArcSurface())));
+        var second = List.of(createObject(LOCATED_CLASS, "o1", obj -> obj.addattrobj("Surface", createRectangleGeometry("10", "10", "20", "20"))));
+
+        // The arc stays an arc through the point from the transfer, which is not the middle of the arc.
+        assertExactLocations(first, second, List.of(new TestLocation("o1", "Surface", EXACT_ARC_SURFACE, EXACT_RECTANGLE)));
+    }
+
+    @Test
+    public void exactLocationSplitsBoundaryTouchingItselfIntoValidRings() {
+        var touchingItself = createPolygonFromBoundaries(createBoundary(
+                createCoord("0", "0"), createCoord("10", "0"), createCoord("10", "10"), createCoord("5", "10"),
+                createCoord("3", "5"), createCoord("7", "5"), createCoord("5", "10"), createCoord("0", "10"), createCoord("0", "0")));
+        var first = List.of(createObject(LOCATED_CLASS, "o1", obj -> obj.addattrobj("Surface", touchingItself)));
+        var second = List.of(createObject(LOCATED_CLASS, "o1", obj -> obj.addattrobj("Surface", createRectangleGeometry("10", "10", "20", "20"))));
+
+        // As in ili2gpkg, what the boundary encloses where it touches itself becomes a hole, so that a GIS reads the polygon as valid.
+        assertExactLocations(first, second, List.of(new TestLocation("o1", "Surface",
+                "CURVEPOLYGON (COMPOUNDCURVE (LINESTRING (0 0, 10 0, 10 10, 5 10, 0 10, 0 0)), COMPOUNDCURVE (LINESTRING (5 10, 3 5, 7 5, 5 10)))",
+                EXACT_RECTANGLE)));
+    }
+
+    @Test
+    public void exactLocationOfMultiPolylineAndMultiSurfaceKeepsArcs() {
+        var first = List.of(createObject(LOCATED_CLASS, "o1", obj -> {
+            obj.addattrobj("MultiLine", createMultiPolyline(createArcPolyline()));
+            obj.addattrobj("MultiSurface", createMultiPolygon(createArcSurface(), createRectangleGeometry("40", "40", "50", "50")));
+        }));
+        var second = List.of(createObject(LOCATED_CLASS, "o1", obj -> {
+            obj.addattrobj("MultiLine", createMultiPolyline(createPolyline(createCoord("10", "20"), createCoord("30", "20"))));
+            obj.addattrobj("MultiSurface", createMultiPolygon(createRectangleGeometry("40", "40", "50", "50")));
+        }));
+
+        var square = "CURVEPOLYGON (COMPOUNDCURVE (LINESTRING (40 40, 40 50, 50 50, 50 40, 40 40)))";
+        assertExactLocations(first, second, List.of(
+                new TestLocation("o1", "MultiLine", "MULTICURVE (" + EXACT_ARC_LINE + ")", "MULTICURVE (COMPOUNDCURVE (LINESTRING (10 20, 30 20)))"),
+                new TestLocation("o1", "MultiSurface", "MULTISURFACE (" + EXACT_ARC_SURFACE + ", " + square + ")", "MULTISURFACE (" + square + ")")));
+    }
+
+    @Test
+    public void exactLocationOfAddedAndDeletedObjectIsOnlyOnItsSide() {
+        var first = List.of(createObject(LOCATED_CLASS, "deleted", obj -> obj.addattrobj("Surface", createArcSurface())));
+        var second = List.of(createObject(LOCATED_CLASS, "added", obj -> obj.addattrobj("MultiLine", createMultiPolyline(createArcPolyline()))));
+
+        assertExactLocations(first, second, List.of(
+                new TestLocation("deleted", null, EXACT_ARC_SURFACE, null),
+                new TestLocation("added", null, null, "MULTICURVE (" + EXACT_ARC_LINE + ")")));
+    }
+
+    @Test
+    public void exactLocationOfObjectWithSeveralGeometriesIsCollection() {
+        var first = List.of(createObject(LOCATED_CLASS, "o1", obj -> {
+            obj.setattrvalue("text", "a");
+            obj.addattrobj("Surface", createArcSurface());
+            obj.addattrobj("MultiLine", createMultiPolyline(createArcPolyline()));
+        }));
+        var second = List.of(createObject(LOCATED_CLASS, "o1", obj -> {
+            obj.setattrvalue("text", "b");
+            obj.addattrobj("Surface", createArcSurface());
+            obj.addattrobj("MultiLine", createMultiPolyline(createArcPolyline()));
+        }));
+
+        var collection = "GEOMETRYCOLLECTION (" + EXACT_ARC_SURFACE + ", MULTICURVE (" + EXACT_ARC_LINE + "))";
+        assertExactLocations(first, second, List.of(new TestLocation("o1", "text", collection, collection)));
+    }
+
+    @Test
+    public void exactLocationOfCoordWithHeightIsTwoDimensional() {
+        var first = List.of(createObject(LOCATED_CLASS, "o1", obj -> obj.addattrobj("Point3", createCoord("20", "30", "54"))));
+        var second = List.of(createObject(LOCATED_CLASS, "o1", obj -> obj.addattrobj("Point3", createCoord("20", "30", "59"))));
+
+        assertExactLocations(first, second, List.of(new TestLocation("o1", "Point3", "POINT (20 30)", "POINT (20 30)")));
+    }
+
+    @Test
+    public void exactLocationOfObjectWithoutGeometryIsMissing() {
+        var first = List.of(createObject(CLASS_NAME, "o1", obj -> obj.setattrvalue("text", "a")));
+        var second = List.of(createObject(CLASS_NAME, "o1", obj -> obj.setattrvalue("text", "b")));
+
+        assertExactLocations(first, second, List.of(new TestLocation("o1", "text", null, null)));
+    }
+
+    @Test
+    public void withBothKindsChangeHasExactLocationWhereItHasApproximatedOne() {
+        var first = List.of(
+                createObject(LOCATED_CLASS, "o1", obj -> {
+                    obj.setattrvalue("text", "a");
+                    obj.addattrobj("Surface", createArcSurface());
+                }),
+                createObject(LOCATED_CLASS, "deleted", obj -> obj.addattrobj("Point3", createCoord("20", "30", "54"))),
+                createObject(CLASS_NAME, "o2", obj -> obj.setattrvalue("text", "a")));
+        var second = List.of(
+                createObject(LOCATED_CLASS, "o1", obj -> {
+                    obj.setattrvalue("text", "b");
+                    obj.addattrobj("Surface", createRectangleGeometry("10", "10", "20", "20"));
+                }),
+                createObject(LOCATED_CLASS, "added", obj -> obj.addattrobj("MultiLine", createMultiPolyline(createArcPolyline()))),
+                createObject(CLASS_NAME, "o2", obj -> obj.setattrvalue("text", "b")));
+
+        var changes = new ObjectComparer(transferDescription, first.stream(), second.stream(), EnumSet.allOf(LocationKind.class)).analyzeDifferences().toList();
+
+        assertThat(changes).hasSize(5).allSatisfy(change -> {
+            assertThat(change.oldExactLocation() == null).isEqualTo(change.oldLocation() == null);
+            assertThat(change.newExactLocation() == null).isEqualTo(change.newLocation() == null);
+        });
+        // The approximated locations stay as they are without the exact ones.
+        assertThat(changes.stream().map(TestLocation::new).toList())
+                .containsExactlyInAnyOrderElementsOf(analyzeWithLocations(first, second).stream().map(TestLocation::new).toList());
     }
 
     private TestChange createChange(String oid, ChangeType type) {
@@ -781,18 +900,25 @@ public final class ObjectComparerTest {
     }
 
     private void assertComparison(List<IomObject> first, List<IomObject> second, List<TestChange> expectedChanges) {
-        ObjectComparer objectComparer = new ObjectComparer(transferDescription, first.stream(), second.stream(), false);
+        ObjectComparer objectComparer = new ObjectComparer(transferDescription, first.stream(), second.stream(), Set.of());
         var changes = objectComparer.analyzeDifferences().map(TestChange::new).toList();
         assertThat(changes).containsExactlyInAnyOrderElementsOf(expectedChanges);
     }
 
     private List<Change> analyzeWithLocations(List<IomObject> first, List<IomObject> second) {
-        return new ObjectComparer(transferDescription, first.stream(), second.stream(), true).analyzeDifferences().toList();
+        return new ObjectComparer(transferDescription, first.stream(), second.stream(), Set.of(LocationKind.APPROXIMATED)).analyzeDifferences().toList();
     }
 
     private void assertLocations(List<IomObject> first, List<IomObject> second, List<TestLocation> expectedLocations) {
         var locations = analyzeWithLocations(first, second).stream().map(TestLocation::new).toList();
         assertThat(locations).containsExactlyInAnyOrderElementsOf(expectedLocations);
+    }
+
+    // The exact locations need no approximated ones: without them, oldLocation and newLocation stay empty.
+    private void assertExactLocations(List<IomObject> first, List<IomObject> second, List<TestLocation> expectedLocations) {
+        var changes = new ObjectComparer(transferDescription, first.stream(), second.stream(), Set.of(LocationKind.EXACT)).analyzeDifferences().toList();
+        assertThat(changes).allMatch(change -> change.oldLocation() == null && change.newLocation() == null);
+        assertThat(changes.stream().map(TestLocation::exact).toList()).containsExactlyInAnyOrderElementsOf(expectedLocations);
     }
 
     // The upper half of the circle around (20 20) with radius 10, closed along its diameter.
@@ -805,6 +931,18 @@ public final class ObjectComparerTest {
 
     private static IomObject createSemicircleMultiPolyline() {
         return createMultiPolyline(createPolyline(createCoord("10", "20"), createArc("20", "30", "30", "20")));
+    }
+
+    // The upper half of the same circle, through a point on the arc that is not its middle, closed along its diameter.
+    private static IomObject createArcSurface() {
+        return createPolygonFromBoundaries(createBoundary(
+                createCoord("10", "20"),
+                createArc("15", "28.66", "30", "20"),
+                createCoord("10", "20")));
+    }
+
+    private static IomObject createArcPolyline() {
+        return createPolyline(createCoord("10", "20"), createArc("15", "28.66", "30", "20"));
     }
 
     // Each chord of the approximated arc stays within 1 cm of the circle, plus the rounding to mm.
@@ -829,6 +967,10 @@ public final class ObjectComparerTest {
     private record TestLocation(String oid, String attributePath, String oldLocation, String newLocation) {
         TestLocation(Change change) {
             this(change.oid(), change.attributePath(), change.oldLocation(), change.newLocation());
+        }
+
+        static TestLocation exact(Change change) {
+            return new TestLocation(change.oid(), change.attributePath(), WkbHelper.toText(change.oldExactLocation()), WkbHelper.toText(change.newExactLocation()));
         }
     }
 }

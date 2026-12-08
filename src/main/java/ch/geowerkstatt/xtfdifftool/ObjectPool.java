@@ -1,5 +1,6 @@
 package ch.geowerkstatt.xtfdifftool;
 
+import ch.geowerkstatt.xtfdifftool.value.LocationKind;
 import ch.geowerkstatt.xtfdifftool.value.ObjectValue;
 import ch.geowerkstatt.xtfdifftool.value.ValueFactory;
 import ch.interlis.ili2c.metamodel.AbstractClassDef;
@@ -33,11 +34,11 @@ public final class ObjectPool {
     private final Set<String> allTransferTids;
 
     /**
-     * Creates a new instance of the ObjectPool, with the locations of the geometries if {@code includeLocations} is set.
+     * Creates a new instance of the ObjectPool, with the given kinds of location of the geometries.
      */
-    public ObjectPool(Stream<IomObject> objects, TransferDescription transferDescription, boolean includeLocations) {
+    public ObjectPool(Stream<IomObject> objects, TransferDescription transferDescription, Set<LocationKind> locationKinds) {
         this.transferDescription = transferDescription;
-        var factory = new ValueFactory(transferDescription, includeLocations);
+        var factory = new ValueFactory(transferDescription, locationKinds);
         var objectList = objects.toList();
         this.objectsByStableOID = objectList.stream()
                 .filter(o -> hasClassStableOid(o.getobjecttag()))

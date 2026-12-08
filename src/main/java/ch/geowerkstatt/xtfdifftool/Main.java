@@ -2,6 +2,7 @@ package ch.geowerkstatt.xtfdifftool;
 
 import ch.ehi.basics.logging.EhiLogger;
 import ch.ehi.basics.logging.StdListener;
+import ch.geowerkstatt.xtfdifftool.value.LocationKind;
 import ch.interlis.ili2c.metamodel.TransferDescription;
 import ch.interlis.iox_j.utility.IoxUtility;
 import org.apache.commons.cli.CommandLine;
@@ -23,10 +24,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public final class Main {
+    private static final String OPTION_EXACT_LOCATIONS = "exact-locations";
     private static final String OPTION_HELP = "help";
     private static final String OPTION_LOCATIONS = "locations";
     private static final String OPTION_LOGFILE = "logfile";
@@ -94,7 +98,7 @@ public final class Main {
                     XtfStreamReader secondReader = new XtfStreamReader(transferDescription, secondXtfPath.toFile());
                     JsonDiffWriter diffWriter = new JsonDiffWriter(Files.newOutputStream(Path.of(options.diffOutputFile())))
             ) {
-                ObjectComparer objectComparer = new ObjectComparer(transferDescription, firstReader.readObjects(), secondReader.readObjects(), options.locations());
+                ObjectComparer objectComparer = new ObjectComparer(transferDescription, firstReader.readObjects(), secondReader.readObjects(), options.locationKinds());
                 var changes = objectComparer.analyzeDifferences().toList();
                 changes.forEach(diffWriter::writeChange);
                 LOGGER.info("Total changes found: {}", changes.size());
@@ -145,8 +149,20 @@ public final class Main {
                 Optional.ofNullable(commandLine.getOptionValue(OPTION_PROXY)),
                 Optional.ofNullable(commandLine.getOptionValue(OPTION_PROXY_PORT)),
                 commandLine.hasOption(OPTION_VERBOSE),
-                commandLine.hasOption(OPTION_LOCATIONS)
+                parseLocationKinds(commandLine)
         ));
+    }
+
+    private static Set<LocationKind> parseLocationKinds(CommandLine commandLine) {
+        var locationKinds = EnumSet.noneOf(LocationKind.class);
+        if (commandLine.hasOption(OPTION_LOCATIONS)) {
+            locationKinds.add(LocationKind.APPROXIMATED);
+        }
+        if (commandLine.hasOption(OPTION_EXACT_LOCATIONS)) {
+            locationKinds.add(LocationKind.EXACT);
+        }
+
+        return locationKinds;
     }
 
     private static void configureProxy(XtfDiffToolOptions options) {
@@ -194,6 +210,10 @@ public final class Main {
     private static Options createCliOptions() {
         Options options = new Options();
 
+        options.addOption(Option.builder()
+                .longOpt(OPTION_EXACT_LOCATIONS)
+                .desc("add the exact location of each change in the old and the new state as hex WKB with arcs (oldExactLocation, newExactLocation)")
+                .get());
         options.addOption(Option.builder("h")
                 .longOpt(OPTION_HELP)
                 .desc("print this help message")

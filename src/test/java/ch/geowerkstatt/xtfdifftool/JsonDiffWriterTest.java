@@ -38,7 +38,7 @@ public final class JsonDiffWriterTest {
 
     @Test
     public void writeChangeWithLocations() throws IOException {
-        Change change = new Change("o1", ChangeType.CHANGED, ValueType.ATTRIBUTE, "ClassName", "text", null, null, "POINT (1 2)", "POINT (1 3)");
+        Change change = new Change("o1", ChangeType.CHANGED, ValueType.ATTRIBUTE, "ClassName", "text", null, null, "POINT (1 2)", "POINT (1 3)", null, null);
         String json = serializeChanges(change);
         assertEquals("""
                 [{"oid":"o1","changeType":"changed","valueType":"attribute","interlisName":"ClassName","attributePath":"text","oldValue":null,"newValue":null,"oldLocation":"POINT (1 2)","newLocation":"POINT (1 3)"}]""", json);
@@ -46,10 +46,20 @@ public final class JsonDiffWriterTest {
 
     @Test
     public void writeAddedObjectWithoutOldLocation() throws IOException {
-        Change change = new Change("o1", ChangeType.ADDED, ValueType.OBJECT, "ClassName", null, null, null, null, "POINT (1 2)");
+        Change change = new Change("o1", ChangeType.ADDED, ValueType.OBJECT, "ClassName", null, null, null, null, "POINT (1 2)", null, null);
         String json = serializeChanges(change);
         assertEquals("""
                 [{"oid":"o1","changeType":"added","valueType":"object","interlisName":"ClassName","attributePath":null,"oldValue":null,"newValue":null,"newLocation":"POINT (1 2)"}]""", json);
+    }
+
+    @Test
+    public void writeChangeWithExactLocations() throws IOException {
+        Change change = new Change("o1", ChangeType.CHANGED, ValueType.ATTRIBUTE, "ClassName", "text", null, null, "POINT (1 2)", "POINT (1 3)",
+                "0101000000000000000000F03F0000000000000040", "0101000000000000000000F03F0000000000000840");
+        String json = serializeChanges(change);
+        assertEquals("""
+                [{"oid":"o1","changeType":"changed","valueType":"attribute","interlisName":"ClassName","attributePath":"text","oldValue":null,"newValue":null,"oldLocation":"POINT (1 2)","newLocation":"POINT (1 3)",\
+                "oldExactLocation":"0101000000000000000000F03F0000000000000040","newExactLocation":"0101000000000000000000F03F0000000000000840"}]""", json);
     }
 
     private String serializeChanges(Change... changes) throws IOException {

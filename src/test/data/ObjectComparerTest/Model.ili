@@ -96,6 +96,7 @@ MODEL ObjectComparerTest AT "mailto:noreply@localhost" VERSION "2026-01-22" =
             Point3: Coord3;
             Surface: SURFACE WITH (STRAIGHTS, ARCS) VERTEX Coord2 WITHOUT OVERLAPS > 0.002;
             MultiLine: MULTIPOLYLINE WITH (STRAIGHTS, ARCS) VERTEX Coord2;
+            MultiSurface: MULTISURFACE WITH (STRAIGHTS, ARCS) VERTEX Coord2 WITHOUT OVERLAPS > 0.002;
             struct : GeometryStruct;
         END Located;
 

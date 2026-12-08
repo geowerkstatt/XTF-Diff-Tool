@@ -83,7 +83,7 @@ Mit der Option `--locations` bekommt jedes Element zwei weitere Eigenschaften, d
 | oldLocation | WKT String  | Lage der Änderung im alten Stand; fehlt bei "added" und ohne Lage |
 | newLocation | WKT String  | Lage der Änderung im neuen Stand; fehlt bei "deleted" und ohne Lage |
 
-- Die Lage ist WKT nach OGC Simple Features 1.1, also `POINT`, `LINESTRING`, `POLYGON`, `MULTIPOINT`, `MULTILINESTRING`, `MULTIPOLYGON` oder `GEOMETRYCOLLECTION`, immer 2D. Bögen sind durch Geraden mit höchstens 1 cm Abweichung angenähert, die Koordinaten auf mm gerundet. `oldValue` und `newValue` bleiben exakt.
+- Die Lage ist WKT nach OGC Simple Features 1.1, also `POINT`, `LINESTRING`, `POLYGON`, `MULTIPOINT`, `MULTILINESTRING`, `MULTIPOLYGON` oder `GEOMETRYCOLLECTION`, immer 2D. Bögen sind durch Geraden mit höchstens 1 cm Abweichung angenähert, die Koordinaten auf mm gerundet. `oldValue` und `newValue` bleiben, wie sie sind. Bögen behalten sie aber nur bei POLYLINE, SURFACE und AREA: Bei MULTIPOLYLINE wird ein Bogen zu zwei Geraden über den Bogenpunkt, bei MULTISURFACE und MULTIAREA ist er auf 1 mm angenähert.
 - Bei valueType "geometry" ist die Lage die geänderte Geometrie selbst, auch in einer Struktur. Fehlt sie auf einer Seite, weil das Attribut hinzugefügt oder entfernt wurde, ist die Lage dort die Geometrie des Objekts, ebenso bei allen anderen Änderungen.
 - Als Geometrie des Objekts zählen die Geometrie-Attribute seiner Klasse, nicht die Geometrien in Strukturen. Mehrere ergeben eine `GEOMETRYCOLLECTION`. Ein Objekt ohne eigene Geometrie hat keine Lage, auch nicht über Referenzen auf andere Objekte.
 
@@ -103,6 +103,50 @@ Mit der Option `--locations` bekommt jedes Element zwei weitere Eigenschaften, d
     }
 ]
 ```
+
+## Exakte Lage der Änderungen (Option `--exact-locations`)
+
+Mit der Option `--exact-locations` bekommt jedes Element zwei weitere Eigenschaften, damit sich die Änderungen mit Bögen in eine GIS-Datei wie GeoPackage schreiben lassen. Die Option ist unabhängig von `--locations` und lässt sich mit ihr kombinieren. Ohne die Option bleibt die Ausgabe unverändert.
+
+| Eigenschaft      | Typ / Werte | Beschreibung |
+|------------------|-------------|--------------|
+| oldExactLocation | Hex-String  | Exakte Lage der Änderung im alten Stand als WKB; fehlt bei "added" und ohne Lage |
+| newExactLocation | Hex-String  | Exakte Lage der Änderung im neuen Stand als WKB; fehlt bei "deleted" und ohne Lage |
+
+- Die exakte Lage ist ISO WKB als Hex-String, immer 2D und Little Endian. Bögen bleiben Bögen, als `CIRCULARSTRING` durch die Punkte aus dem Transfer. Die Koordinaten sind nicht gerundet.
+- Die Lage wird nach derselben Regel gewählt wie bei `--locations`, mehrere Geometrien ergeben eine `GEOMETRYCOLLECTION`. Mit beiden Optionen hat ein Element die exakte Lage genau dann, wenn es die angenäherte hat.
+- Ein Rand, der sich selbst berührt, wird in gültige Ringe aufgeteilt, wie es ili2gpkg standardmässig tut.
+
+Der WKB-Typ hängt nur vom Geometrietyp in INTERLIS ab, nicht davon, ob die Geometrie Bögen hat:
+
+| INTERLIS                | WKB                                           |
+|-------------------------|-----------------------------------------------|
+| COORD                   | `POINT`                                       |
+| MULTICOORD              | `MULTIPOINT`                                  |
+| POLYLINE                | `COMPOUNDCURVE`                               |
+| MULTIPOLYLINE           | `MULTICURVE` aus `COMPOUNDCURVE`              |
+| SURFACE, AREA           | `CURVEPOLYGON` mit Ringen aus `COMPOUNDCURVE` |
+| MULTISURFACE, MULTIAREA | `MULTISURFACE` aus `CURVEPOLYGON`             |
+
+#### Objektveränderung mit Lage und exakter Lage
+```json
+[
+    {
+        "oid": "b3650c21-95ee-49f9-a2d1-15f0964b5fc0",
+        "changeType": "changed",
+        "valueType": "attribute",
+        "interlisName": "DMAV_Gebaeudeadressen_V1_1.Gebaeudeadressen.Gebaeudeeingang",
+        "attributePath": "Hausnummer",
+        "oldValue": "26a",
+        "newValue": "26",
+        "oldLocation": "POINT (2586295.643 1224110.819)",
+        "newLocation": "POINT (2586295.643 1224110.819)",
+        "oldExactLocation": "0101000000F2D24DD25BBB4341E7FBA9D1AEAD3241",
+        "newExactLocation": "0101000000F2D24DD25BBB4341E7FBA9D1AEAD3241"
+    }
+]
+```
+Beide Hex-Strings sind `POINT (2586295.643 1224110.819)` als WKB.
 
 
 

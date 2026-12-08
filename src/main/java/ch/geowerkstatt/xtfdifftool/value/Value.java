@@ -33,12 +33,12 @@ public interface Value extends Comparable<Value> {
     ValueType getValueType();
 
     /**
-     * Returns the locations of the geometries this value holds, as WKT. Empty unless the {@link ValueFactory} computed
+     * Returns the locations of the geometries this value holds. Empty unless the {@link ValueFactory} computed
      * locations, and for a structure, whose geometries do not locate the object that contains it.
      *
      * @return the locations of the geometries in this value
      */
-    default Stream<String> getLocations() {
+    default Stream<Location> getLocations() {
         return Stream.empty();
     }
 }

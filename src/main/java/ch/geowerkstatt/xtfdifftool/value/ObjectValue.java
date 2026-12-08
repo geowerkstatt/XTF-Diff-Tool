@@ -84,10 +84,10 @@ public final class ObjectValue implements Value {
     /**
      * Returns the location of this object: the locations of its own geometry attributes, not those in structures.
      *
-     * @return the location as WKT, {@code null} without one, see {@link Locations#combine}
+     * @return the location, {@code null} without one, see {@link Location#combine}
      */
-    public String getLocation() {
-        return Locations.combine(values.values().stream().flatMap(Value::getLocations));
+    public Location getLocation() {
+        return Location.combine(values.values().stream().flatMap(Value::getLocations));
     }
 
     @Override
